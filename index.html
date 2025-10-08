@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CT/原作コース全部言えるかな</title>
+<style>
+  :root{
+    --box-width:150px;
+    --box-height:65px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    color:#fff;
+    background:#000;
+    overflow:auto;
+  }
+
+  /* 背景動画 */
+  #bgVideo{
+    position:fixed; inset:0;
+    width:100%; height:100%;
+    object-fit:cover;
+    z-index:-1;
+  }
+
+  /* 固定入力エリア */
+  .top-bar{
+    position:fixed;
+    top:12px;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:20;
+    text-align:center;
+    background: rgba(255,255,255,0.85);
+    color:#111;
+    padding:10px 16px;
+    border-radius:12px;
+    box-shadow:0 6px 20px rgba(0,0,0,0.25);
+    min-width:320px;
+  }
+  .top-bar h1{
+    margin:0 0 6px; font-size:18px;
+  }
+  .top-bar #remaining{
+    margin-bottom:8px; font-weight:700;
+  }
+  .top-bar input[type="text"]{
+    width:300px;
+    padding:8px 10px;
+    border-radius:8px;
+    border:2px solid #333;
+    outline:none;
+    font-size:15px;
+    text-align:center;
+  }
+
+  /* コンテンツの余白（top-barと重ならないように）*/
+  .wrapper{
+    margin-top:140px; /* 必要に応じ調整 */
+    padding-bottom:100px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    align-items:center;
+  }
+
+  /* 1行 = カップ画像 + 4コースボックス（横並び） */
+  .cup-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    width:min(1100px, 96%);
+  }
+
+  .cup-image{
+    width:100px;
+    height:100px;
+    border-radius:10px;
+    object-fit:cover;
+    flex-shrink:0;
+    box-shadow:0 6px 18px rgba(0,0,0,0.4);
+    border:2px solid rgba(255,255,255,0.12);
+    background:#fff;
+  }
+
+  .course-box{
+    width: 225px;
+    height: 65px;
+    border-radius:10px;
+    border:2px solid rgba(255,255,255,0.22);
+    background: rgba(0,0,0,0.45);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:14px;
+    color: #fff;
+    transition: all 220ms ease;
+    overflow:hidden;
+    text-align:center;
+    padding:6px;
+    word-break:break-word;
+  }
+
+  .course-box.filled{
+    background: rgba(16,200,16,0.3);
+    border-color: rgba(50,220,50,1);
+    box-shadow: 0 0 12px rgba(50,220,50,0.12);
+    font-weight:700;
+  }
+
+  /* datalist option の見た目（ブラウザ依存）*/
+  datalist option{ color:#000; }
+
+  /* 縦長の画面での設定 */
+  @media (max-aspect-ratio: 1/1) {
+  .cup-row {
+    display: grid;
+    grid-template-columns: 100px auto auto; /* 左に画像、右に2列ボックス */
+    grid-template-rows: auto auto; /* 高さはそのまま */
+    align-items: center;
+    gap: 12px 12px; /* 元の隙間 */
+  }
+
+  .cup-image {
+    grid-row: 1 / span 2;
+    justify-self: start;
+    align-self: center;
+  }
+
+  /* 左列の枠を右に5pxずらす */
+  .course-box:nth-child(2),
+  .course-box:nth-child(4) {
+    grid-column: 2;
+    transform: translateX(90px);
+  }
+
+  /* 右列の枠を左に5pxずらす */
+  .course-box:nth-child(3),
+  .course-box:nth-child(5) {
+    grid-column: 3;
+    transform: translateX(-5px);
+  }
+
+  .course-box:nth-child(2) { grid-row: 1; }
+  .course-box:nth-child(3) { grid-row: 1; }
+  .course-box:nth-child(4) { grid-row: 2; }
+  .course-box:nth-child(5) { grid-row: 2; }
+
+   .cup-row {
+    display: grid;
+    grid-template-columns: 100px auto auto; /* 左に画像、右に2列ボックス */
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 12px 12px;
+  }
+
+  .cup-image {
+    grid-row: 1 / span 2;
+    justify-self: start;
+    align-self: center;
+    transform: translateX(48px); /* ← ここで少し右へ移動（調整可能） */
+  }
+
+   .wrapper{
+    margin-top:170px; /* 必要に応じ調整 */
+    padding-bottom:100px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    align-items:center;
+  }
+
+ .top-bar {
+  position: fixed;
+  top: 25px; /* ← ここを変更（28px下へ） */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  text-align: center;
+  background: rgba(255,255,255,0.85);
+  color: #111;
+  padding: 10px 16px;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  min-width: 320px;
+}
+
+
+}
+
+</style>
+</head>
+<body>
+
+<!-- 背景動画 -->
+<video id="bgVideo" autoplay muted loop playsinline>
+  <source src="videos/back.mp4" type="video/mp4">
+</video>
+
+<!-- 固定入力 -->
+<div class="top-bar">
+  <h1>CT/原作コース全部言えるかな</h1>
+  <div id="remaining">残り: <span id="leftCount">0</span> コース</div>
+  <input id="courseInput" type="text" list="courseList" placeholder="コース名（正式名）または略称を入力してEnter">
+  <datalist id="courseList"></datalist>
+</div>
+
+<!-- メイン -->
+<div class="wrapper" id="contentArea"></div>
+
+<script>
+/*
+  courseData: [ [正式名, 略称], ... ]
+  順序は 4コースごとにカップ ＝ images/1.png ... images/30.png に対応するようにしています。
+  （全120コース）
+*/
+const courseData = [
+  ["キノピオサーキット","TC"],
+  ["デイジーヒルズ","DH"],
+  ["プクプクラグーン","CCL"],
+  ["ヘイホーカーニバル","SGB"],
+  ["ウーフーアイランド1","WL"],
+  ["マリオサーキット","MC"],
+  ["ミュージックパーク","MP"],
+  ["ロックロックマウンテン","RRM"],
+  ["パックンスライダー","PPS"],
+  ["ワリオシップ","WS"],
+  ["ネオクッパシティ","NBC"],
+  ["ウーフーアイランド2","MW"],
+  ["DKジャングル","DKJ"],
+  ["ロゼッタプラネット","RIW"],
+  ["クッパキャッスル","BC"],
+  ["レインボーロード","RR"],
+  ["64 ルイージサーキット","N64 LR"],
+  ["GBA クッパキャッスル1","GBA BC1"],
+  ["Wii キノコキャニオン","Wii MG"],
+  ["DS ルイージマンション","DS LM"],
+  ["64 ノコノコビーチ","N64 KTB"],
+  ["SFC マリオサーキット2","SNES MC2",],
+  ["Wii ココナッツモール","Wii CM"],
+  ["DS ワルイージピンボール","DS WP"],
+  ["64 カラカラさばく","N64 KD"],
+  ["DS DKスノーマウンテン","DS DKP"],
+  ["GC デイジークルーザー","GCN DC"],
+  ["Wii メイプルツリーハウス","Wii MT"],
+  ["Wii ノコノコみさき","Wii KC"],
+  ["GC ディノディノジャングル","GCN DDJ"],
+  ["DS キラーシップ","DS AF"],
+  ["SFC レインボーロード","SNES RR"],
+  ["コンコルドタウン","CT"],
+  ["64 マリオサーキット","N64 MR"],
+  ["ガニバリーフォールズ","GF"],
+  ["GBA スカイガーデン","GBA SG"],
+  ["オータムフォレスト","AF"],
+  ["GBA リバーサイドパーク","GBA RP"],
+  ["SFC マリオサーキット1","SNES MC1"],
+  ["GBA クッパキャッスル3","GBA BC3"],
+  ["64 フラッペスノーランド","N64 FS"],
+  ["64 モーモーファーム","N64 MMF"],
+  ["アーキペラゴアベニュー","AA"],
+  ["GC マリオサーキット","GCN MC"],
+  ["64 ヒュ～ドロ いけ2","BB2"],
+  ["エレメンタルケイブ","ECa"],
+  ["SFC おばけぬま2","SNES GV2"],
+  ["DS プクプクビーチ","DS CCB"],
+  ["DSチクタクロック","DS TTC"],
+  ["GC きのこブリッジ","GCN MB"],
+  ["DS サンサンさばく","DS DH"],
+  ["キャッスルオブタイム","CoT"],
+  ["DS ヨッシーフォールズ","DS YF"],
+  ["64 チョコマウンテン","N64 CM"],
+  ["DS きのこブリッジ","DS SR"],
+  ["CTR タスマニアだいばくそう","CCo"],
+  ["CTR クモクモキャッスル","CCa"],
+  ["レボサーキット","RC"],
+  ["SFC チョコレ〜とう","SNES CI2"],
+  ["スタースロープ","SSlo"],
+  ["サンドキャッスルパーク","SPar"],
+  ["ジャングルいせき","JR"],
+  ["GC ルイージサーキット","GCN LC"],
+  ["ボルケーノビーチいせき","VBR"],
+  ["GC ヨッシーサーキット","GCN YC"],
+  ["GBA ピーチサーキット","GBA PC"],
+  ["メトロマッドネス","MMa"],
+  ["GBA ルイージサーキット","GBA LC"],
+  ["SMO ミニカーチャレンジ","RCC"],
+  ["GBA クッパキャッスル4","GBA BC4"],
+  ["RMX ドーナツへいや1","RMX DP1"],
+  ["ピーチのかくれスライダー","SSli"],
+  ["DS ワリオスタジアム","DS WS"],
+  ["エルミーサーキット","ECi"],
+  ["GC ベビーパーク","GCN BP"],
+  ["GC クッパキャッスル","GCN BC"],
+  ["SFC マリオサーキット3","SNES MC3"],
+  ["ビッグブルー","BB"],
+  ["GBA ヘイホービーチ","GBA SGB"],
+  ["ビンゴパーティー","BP"],
+  ["スターゲイズサミット","SSu"],
+  ["サンセットレースウェイ","SRa"],
+  ["GBA オンボロさんばし","GBA BP"],
+  ["グレイシアマイン","GM"],
+  ["フラワーベッドフォートレス","FF"],
+  ["シーサイドきゅうでん","SPal"],
+  ["DKR スターシティ","SC"],
+  ["きのこマウンテン","MMo"],
+  ["64 シャーベットランド","N64 SL"],
+  ["ブロックアイランド","BI"],
+  ["DS クッパキャッスル","DS BC"],
+  ["DKR ジャングルフォールズ","JF"],
+  ["レトロレースウェイ","RRa"],
+  ["こおりのどうくつ","FG"],
+  ["GBA レイクサイドパーク","GBA LP"],
+  ["ドラゴングレイブヤード","DBG"],
+  ["ワープどかんアイランド","WPI"],
+  ["ネオメトロポリス","NM"],
+  ["ひんやりこうち","FH"],
+  ["ナスティーノークのかくれが","GGL"],
+  ["RMX バニラレイク1","RMX VL1"],
+  ["クリフサイドサーキット","CCi"],
+  ["インターステラステラボトリー","IL"],
+  ["ダークマターフォートレス","DMF"],
+  ["SFC ドーナッツへいや2","SNES DP2"],
+  ["ぴょんぴょんスカイロード","SSk"],
+  ["64 クッパキャッスル","N64 BC"],
+  ["Wii DK スノーボードクロス","Wii DKS"],
+  ["えのなかのぬまちハイウェイ","PSR"],
+  ["ルーレットロード","RRo"],
+  ["オービタルツイスター","OO"],
+  ["DS レインボーロード","DS RR"],
+  ["ドージさばく","DD"],
+  ["64 オンボロさんばし","N64 BB"],
+  ["64 DKジャングルパーク","N64 DKJP"],
+  ["ミクのバースデースペクタキュラー","MBS2"],
+  ["64 レインボーロード","N64 RR"],
+  ["GBA レインボーロード","GBA RR"],
+  ["RMX レインボーロード1","RMX RR1"],
+  ["レインボーロード DX","RRDX"]
+];
+
+// --- datalist（候補）は正式名のみ（略称は出さない） ---
+const datalist = document.getElementById("courseList");
+courseData.forEach(([name])=>{
+  const opt = document.createElement("option");
+  opt.value = name;
+  datalist.appendChild(opt);
+});
+
+// --- DOM生成：1行に[画像][4コース]が横並び ---
+const contentArea = document.getElementById("contentArea");
+const boxes = []; // 全コース順に入れていく
+
+for(let i=0;i<courseData.length;i+=4){
+  const row = document.createElement("div");
+  row.className = "cup-row";
+
+  // カップ画像（4コースごとに1枚）
+  const cupImg = document.createElement("img");
+  cupImg.className = "cup-image";
+  const cupIndex = Math.floor(i/4) + 1; // images/1.png .. images/30.png
+  cupImg.src = `images/${cupIndex}.png`;
+  cupImg.alt = `cup-${cupIndex}`;
+  row.appendChild(cupImg);
+
+  // そのカップの4コース分ボックスを作る
+  for(let j=i;j<i+4; j++){
+    const box = document.createElement("div");
+    box.className = "course-box";
+    box.textContent = "???";
+    // store index on element for potential debugging
+    box.dataset.courseIndex = j;
+    boxes.push(box);
+    row.appendChild(box);
+  }
+
+  contentArea.appendChild(row);
+}
+
+// 残りカウント初期化
+const leftCountEl = document.getElementById("leftCount");
+let filledCount = 0;
+leftCountEl.textContent = boxes.length;
+
+// --- 正規化関数（入力と略称を比較しやすく） ---
+function normKey(s){
+  if(!s) return "";
+  // NFKC正規化、小文字化、全角/半角スペースを削除、周囲の空白削除
+  return String(s).normalize('NFKC').toLowerCase().replace(/\s+/g,'').trim();
+}
+
+// find index by input (either full name or abbreviation)
+function findCourseIndexByInput(input){
+  const n = normKey(input);
+  if(!n) return -1;
+
+  // まず正式名と比較（全角スペースなどを削った形で）
+  for(let i=0;i<courseData.length;i++){
+    const full = courseData[i][0];
+    if(normKey(full) === n) return i;
+  }
+  // 次に略称と比較（略称も正規化）
+  for(let i=0;i<courseData.length;i++){
+    const abbr = courseData[i][1] || "";
+    if(normKey(abbr) === n) return i;
+  }
+  return -1;
+}
+
+// 入力処理：Enter or change
+const inputEl = document.getElementById("courseInput");
+function submitInput(){
+  const raw = inputEl.value || "";
+  const v = raw.trim();
+  if(!v) return;
+  const idx = findCourseIndexByInput(v);
+  if(idx !== -1 && boxes[idx]){
+    const box = boxes[idx];
+    if(!box.classList.contains("filled")){
+      box.classList.add("filled");
+      box.textContent = courseData[idx][0]; // 正式名を表示
+      filledCount++;
+      leftCountEl.textContent = boxes.length - filledCount;
+    }
+  }
+  inputEl.value = "";
+}
+
+// Enterキーで送信
+inputEl.addEventListener("keydown", e=>{
+  if(e.key === "Enter") {
+    e.preventDefault();
+    submitInput();
+  }
+});
+
+// change（datalist選択など）でも送信
+inputEl.addEventListener("change", submitInput);
+</script>
+</body>
+</html>
